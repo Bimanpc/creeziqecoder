@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI LLM QR Code Maker with PDF Export</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #0b1020;
+      --fg: #f5f5f5;
+      --accent: #4cafef;
+      --accent-soft: rgba(76, 175, 239, 0.15);
+      --border: #2b3550;
+      --danger: #ff4b6a;
+      --muted: #9aa3c2;
+      --card: #141a33;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #1c2545 0, #050814 55%, #02030a 100%);
+      color: var(--fg);
+      min-height: 100vh;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      padding: 20px;
+    }
+    .app {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+    }
+    .panel {
+      background: linear-gradient(145deg, rgba(255,255,255,0.02), rgba(0,0,0,0.6));
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      padding: 18px 20px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+      backdrop-filter: blur(18px);
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .title-pill {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .subtitle {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+    textarea, input, select {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(3, 6, 20, 0.9);
+      color: var(--fg);
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      resize: vertical;
+      min-height: 60px;
+      outline: none;
+      transition: border 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+    textarea:focus, input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(76,175,239,0.4);
+      background: rgba(5, 10, 30, 0.95);
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .row > div { flex: 1; }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button {
+      border-radius: 999px;
+      border: 1px solid transparent;
+      padding: 7px 14px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      transition: background 0.15s, transform 0.1s, box-shadow 0.15s, border 0.15s;
+    }
+    button.primary {
+      background: linear-gradient(135deg, #4cafef, #7b5cff);
+      color: #050814;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(76,175,239,0.45);
+    }
+    button.secondary {
+      background: rgba(255,255,255,0.02);
+      border-color: var(--border);
+      color: var(--muted);
+    }
+    button.danger {
+      background: rgba(255,75,106,0.12);
+      border-color: rgba(255,75,106,0.5);
+      color: var(--danger);
+    }
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      background-color: rgba(76,175,239,0.25);
+    }
+    button.primary:hover {
+      filter: brightness(1.05);
+    }
+    button:active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+    .chip {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .qr-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    #qrCanvas {
+      background: #fff;
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    }
+    .status {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 6px;
+      min-height: 1em;
+    }
+    .status strong { color: var(--accent); }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .pill {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: rgba(255,255,255,0.01);
+    }
+    .small {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT: AI / CONTENT PANEL -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="title">
+          <span>AI LLM Payload</span>
+          <span class="title-pill">Local-first</span>
+        </div>
+        <span class="chip mono">/qr/llm</span>
+      </div>
+      <p class="subtitle">
+        Draft or paste the content you want encoded into a QR. Optionally, wire this to your own LLM backend.
+      </p>
+
+      <label for="prompt">Prompt to your LLM (optional)</label>
+      <textarea id="prompt" placeholder="Describe what you want encoded. Example: 'WiFi config for office guest network'"></textarea>
+
+      <div class="row">
+        <div>
+          <label for="llmEndpoint">LLM endpoint URL (placeholder)</label>
+          <input id="llmEndpoint" type="text" placeholder="https://your-llm-endpoint.local/api" />
+        </div>
+        <div>
+          <label for="llmModel">Model / profile</label>
+          <input id="llmModel" type="text" placeholder="gpt-4o-mini, local-llm, etc." />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnCallLLM" class="secondary" type="button">
+          <span>⚙️ Call LLM (stub)</span>
+        </button>
+        <button id="btnUsePromptAsPayload" type="button">
+          <span>➡️ Use prompt as QR payload</span>
+        </button>
+        <button id="btnClearAll" class="danger" type="button">
+          <span>🧹 Clear</span>
+        </button>
+      </div>
+
+      <p class="subtitle" style="margin-top:14px;">Final QR payload</p>
+      <textarea id="qrPayload" placeholder="This is the exact text/URL/data that will be encoded into the QR."></textarea>
+
+      <div class="pill-row">
+        <span class="pill mono">No telemetry</span>
+        <span class="pill mono">Single-file HTML</span>
+        <span class="pill mono">LLM hook is yours to wire</span>
+      </div>
+    </section>
+
+    <!-- RIGHT: QR + PDF PANEL -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="title">
+          <span>QR & PDF</span>
+          <span class="title-pill">Export-ready</span>
+        </div>
+        <span class="chip mono">qr://payload → pdf</span>
+      </div>
+      <p class="subtitle">
+        Generate a QR code from the payload, then export it as a PDF sheet for printing or sharing.
+      </p>
+
+      <div class="row">
+        <div>
+          <label for="qrSize">QR size (px)</label>
+          <input id="qrSize" type="number" min="128" max="1024" value="320" />
+        </div>
+        <div>
+          <label for="qrMargin">Margin (modules)</label>
+          <input id="qrMargin" type="number" min="0" max="16" value="4" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="qrEcc">Error correction</label>
+          <select id="qrEcc">
+            <option value="L">L – Low (max data)</option>
+            <option value="M" selected>M – Medium</option>
+            <option value="Q">Q – Quartile</option>
+            <option value="H">H – High (most robust)</option>
+          </select>
+        </div>
+        <div>
+          <label for="pdfTitle">PDF title</label>
+          <input id="pdfTitle" type="text" placeholder="QR Export" value="QR Export" />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnGenerateQR" class="primary" type="button">
+          <span>🧬 Generate QR</span>
+        </button>
+        <button id="btnDownloadPNG" type="button">
+          <span>🖼️ Download PNG</span>
+        </button>
+        <button id="btnExportPDF" type="button">
+          <span>📄 Export PDF</span>
+        </button>
+      </div>
+
+      <div class="qr-wrapper">
+        <canvas id="qrCanvas"></canvas>
+        <div class="status" id="status"></div>
+        <p class="small">
+          Tip: you can embed your own logo or text into the PDF later—this export is intentionally minimal and printer-friendly.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <!-- NOTE:
+       For strict local-only use, download these libraries and reference them from disk.
+       They are included via CDN here for convenience.
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <script>
+    // --- DOM refs ---
+    const promptEl = document.getElementById("prompt");
+    const qrPayloadEl = document.getElementById("qrPayload");
+    const qrSizeEl = document.getElementById("qrSize");
+    const qrMarginEl = document.getElementById("qrMargin");
+    const qrEccEl = document.getElementById("qrEcc");
+    const pdfTitleEl = document.getElementById("pdfTitle");
+    const statusEl = document.getElementById("status");
+    const canvas = document.getElementById("qrCanvas");
+
+    const btnCallLLM = document.getElementById("btnCallLLM");
+    const btnUsePromptAsPayload = document.getElementById("btnUsePromptAsPayload");
+    const btnClearAll = document.getElementById("btnClearAll");
+    const btnGenerateQR = document.getElementById("btnGenerateQR");
+    const btnDownloadPNG = document.getElementById("btnDownloadPNG");
+    const btnExportPDF = document.getElementById("btnExportPDF");
+
+    // --- Helpers ---
+    function setStatus(msg, isError = false) {
+      statusEl.innerHTML = msg ? (isError ? "<strong>Error:</strong> " + msg : msg) : "";
+      statusEl.style.color = isError ? "var(--danger)" : "var(--muted)";
+    }
+
+    function getPayload() {
+      return (qrPayloadEl.value || "").trim();
+    }
+
+    // --- LLM stub wiring ---
+    btnCallLLM.addEventListener("click", () => {
+      // This is intentionally a stub: you wire your own fetch() / XHR / local-LLM call here.
+      // We just show a hint so you remember where to plug in.
+      setStatus(
+        "LLM call is a stub. Replace the handler of `btnCallLLM` with your own fetch() to your local or remote model.",
+        false
+      );
+    });
+
+    btnUsePromptAsPayload.addEventListener("click", () => {
+      const text = (promptEl.value || "").trim();
+      if (!text) {
+        setStatus("Prompt is empty; nothing to copy into payload.", true);
+        return;
+      }
+      qrPayloadEl.value = text;
+      setStatus("Prompt copied into QR payload.");
+    });
+
+    btnClearAll.addEventListener("click", () => {
+      promptEl.value = "";
+      qrPayloadEl.value = "";
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      setStatus("Cleared prompt, payload, and QR canvas.");
+    });
+
+    // --- QR generation ---
+    async function generateQR() {
+      const payload = getPayload();
+      if (!payload) {
+        setStatus("QR payload is empty. Add some content first.", true);
+        return;
+      }
+
+      const size = Math.max(128, Math.min(1024, parseInt(qrSizeEl.value || "320", 10)));
+      const margin = Math.max(0, Math.min(16, parseInt(qrMarginEl.value || "4", 10)));
+      const ecc = qrEccEl.value || "M";
+
+      canvas.width = size;
+      canvas.height = size;
+
+      try {
+        await QRCode.toCanvas(canvas, payload, {
+          errorCorrectionLevel: ecc,
+          margin: margin,
+          width: size,
+          color: {
+            dark: "#000000",
+            light: "#ffffff"
+          }
+        });
+        setStatus("QR generated for current payload.");
+      } catch (err) {
+        console.error(err);
+        setStatus("Failed to generate QR: " + (err && err.message ? err.message : err), true);
+      }
+    }
+
+    btnGenerateQR.addEventListener("click", generateQR);
+
+    // --- PNG download ---
+    btnDownloadPNG.addEventListener("click", () => {
+      const payload = getPayload();
+      if (!payload) {
+        setStatus("No payload to export. Generate a QR first.", true);
+        return;
+      }
+      const link = document.createElement("a");
+      link.download = "qr-export.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      setStatus("PNG downloaded.");
+    });
+
+    // --- PDF export ---
+    btnExportPDF.addEventListener("click", () => {
+      const payload = getPayload();
+      if (!payload) {
+        setStatus("No payload to export. Generate a QR first.", true);
+        return;
+      }
+
+      const { jsPDF } = window.jspdf || {};
+      if (!jsPDF) {
+        setStatus("jsPDF not available. Ensure the library is loaded.", true);
+        return;
+      }
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4"
+      });
+
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+
+      const imgData = canvas.toDataURL("image/png");
+      const qrSizeMm = 80; // QR size on PDF
+      const x = (pageWidth - qrSizeMm) / 2;
+      const y = 40;
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(18);
+      const title = (pdfTitleEl.value || "QR Export").trim();
+      pdf.text(title, pageWidth / 2, 20, { align: "center" });
+
+      pdf.addImage(imgData, "PNG", x, y, qrSizeMm, qrSizeMm);
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10);
+      const footer = "Payload (truncated): " + (payload.length > 120 ? payload.slice(0, 117) + "..." : payload);
+      const lines = pdf.splitTextToSize(footer, pageWidth - 20);
+      pdf.text(lines, 10, pageHeight - 20);
+
+      pdf.save((title || "qr-export") + ".pdf");
+      setStatus("PDF exported.");
+    });
+
+    // Initial status
+    setStatus("Ready. Add payload → Generate QR → Export PNG/PDF.");
+  </script>
+</body>
+</html>
